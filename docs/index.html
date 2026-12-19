@@ -1,0 +1,1813 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>METEOR-M2-4 · 137.9 MHz Coastal LRPT Live Mission Replay</title>
+  <meta name="description" content="Interactive orbital pass replay, real 8.36 GB IQ baseband spectrum & waterfall, OQPSK telemetry, and decoded MSU-MR imagery from the 2026-12-19 Gulf of Patras coastal METEOR-M2-4 capture." />
+  <style>
+    :root {
+      --bg: #070b12;
+      --bg-2: #0d1422;
+      --panel: rgba(14, 21, 35, 0.88);
+      --panel-solid: #0f1726;
+      --border: rgba(148, 163, 184, 0.16);
+      --border-hi: rgba(56, 189, 248, 0.45);
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --dim: #64748b;
+      --cyan: #38bdf8;
+      --blue: #2563eb;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --rose: #f43f5e;
+      --purple: #a855f7;
+      --mono: "JetBrains Mono", "Cascadia Code", Consolas, "SFMono-Regular", monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      background: radial-gradient(ellipse 85% 50% at 50% 0%, #111d33 0%, var(--bg) 60%);
+      color: var(--text);
+      font-family: var(--sans);
+      min-height: 100vh;
+      line-height: 1.5;
+      overflow-x: hidden;
+    }
+
+    /* Top Command Bar */
+    .topbar {
+      position: sticky; top: 0; z-index: 40;
+      background: rgba(7, 11, 18, 0.86);
+      backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 20px;
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 14px; flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .live-dot {
+      width: 10px; height: 10px; border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 12px var(--green);
+      animation: pulse 1.8s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.55; transform: scale(0.86); }
+    }
+    .brand-title { font-size: 15px; font-weight: 700; letter-spacing: 0.2px; }
+    .brand-title span { color: var(--cyan); }
+    .brand-sub { font-size: 11px; color: var(--muted); }
+
+    .nav-links { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 6px 11px; border-radius: 9px;
+      border: 1px solid var(--border);
+      background: rgba(15, 23, 38, 0.8);
+      color: var(--text); text-decoration: none;
+      font-size: 12px; font-weight: 600;
+      cursor: pointer; transition: 0.15s ease;
+    }
+    .pill:hover { border-color: var(--cyan); color: #fff; background: rgba(30, 41, 59, 0.9); }
+    .pill.accent {
+      background: linear-gradient(135deg, rgba(37, 99, 235, 0.35), rgba(56, 189, 248, 0.2));
+      border-color: rgba(56, 189, 248, 0.5);
+      color: #e0f2fe;
+    }
+    .pill.green {
+      background: rgba(34, 197, 94, 0.14);
+      border-color: rgba(34, 197, 94, 0.4);
+      color: #bbf7d0;
+    }
+
+    .container { max-width: 1560px; margin: 0 auto; padding: 16px 20px 64px; }
+
+    /* KPI Strip */
+    .kpi-strip {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .kpi {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 11px 14px;
+      position: relative;
+      overflow: hidden;
+    }
+    .kpi::before {
+      content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px;
+      border-radius: 2px; background: var(--kpi-c, var(--cyan));
+    }
+    .kpi-val { font-family: var(--mono); font-size: 19px; font-weight: 700; color: #f8fafc; padding-left: 8px; }
+    .kpi-lbl { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; padding-left: 8px; margin-top: 2px; }
+
+    /* Timeline Control Deck */
+    .control-deck {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+    }
+    .ctrl-top {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 12px; flex-wrap: wrap; margin-bottom: 10px;
+    }
+    .ctrl-left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .btn-play {
+      background: linear-gradient(135deg, #2563eb, #0284c7);
+      border: 1px solid rgba(125, 211, 252, 0.5);
+      color: #fff; font-weight: 700; font-size: 13px;
+      padding: 7px 16px; border-radius: 9px;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 7px;
+      transition: 0.15s ease; min-width: 104px; justify-content: center;
+    }
+    .btn-play:hover { filter: brightness(1.12); }
+    .btn-play.paused { background: linear-gradient(135deg, #16a34a, #059669); }
+
+    .speed-group {
+      display: inline-flex; background: rgba(15, 23, 42, 0.9);
+      border: 1px solid var(--border); border-radius: 9px; padding: 2px;
+    }
+    .speed-btn {
+      background: transparent; border: none; color: var(--muted);
+      font-family: var(--mono); font-size: 12px; font-weight: 700;
+      padding: 5px 9px; border-radius: 7px; cursor: pointer;
+    }
+    .speed-btn.active { background: rgba(56, 189, 248, 0.24); color: #e0f2fe; }
+
+    .clock-readout {
+      font-family: var(--mono); font-size: 13px; font-weight: 700;
+      background: rgba(15, 23, 42, 0.95);
+      border: 1px solid var(--border);
+      padding: 6px 12px; border-radius: 9px;
+      display: inline-flex; gap: 12px; align-items: center;
+    }
+    .clock-readout .utc { color: var(--cyan); }
+    .clock-readout .eet { color: var(--amber); }
+    .clock-readout .phase {
+      font-size: 11px; padding: 2px 7px; border-radius: 6px;
+      background: rgba(34, 197, 94, 0.18); color: #86efac;
+    }
+
+    /* Scrubber with visual window tracks */
+    .scrubber-wrap { position: relative; padding: 6px 0 4px; }
+    .scrubber-bands {
+      position: absolute; left: 0; right: 0; top: 14px; height: 6px;
+      background: rgba(30, 41, 59, 0.9); border-radius: 4px; overflow: hidden;
+      pointer-events: none;
+    }
+    .band-lock { position: absolute; top: 0; bottom: 0; background: rgba(34, 197, 94, 0.45); }
+    .band-bb { position: absolute; top: 0; bottom: 0; background: rgba(56, 189, 248, 0.72); }
+    input[type="range"].scrubber {
+      width: 100%; position: relative; z-index: 2;
+      -webkit-appearance: none; appearance: none;
+      background: transparent; cursor: pointer; height: 22px;
+    }
+    input[type="range"].scrubber::-webkit-slider-thumb {
+      -webkit-appearance: none; appearance: none;
+      width: 16px; height: 16px; border-radius: 50%;
+      background: #f8fafc; border: 3px solid var(--rose);
+      box-shadow: 0 0 12px rgba(244, 63, 94, 0.9);
+      cursor: grab;
+    }
+    .event-pills {
+      display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px;
+    }
+    .ev-pill {
+      font-size: 11px; font-weight: 600;
+      padding: 4px 9px; border-radius: 7px;
+      border: 1px solid var(--border);
+      background: rgba(15, 23, 42, 0.72);
+      color: var(--muted); cursor: pointer; transition: 0.14s;
+    }
+    .ev-pill:hover, .ev-pill.active {
+      border-color: var(--cyan); color: #f8fafc; background: rgba(30, 58, 95, 0.65);
+    }
+    .ev-pill.tca { border-color: rgba(244, 63, 94, 0.45); color: #fda4af; }
+    .ev-pill.media { border-color: rgba(34, 197, 94, 0.45); color: #86efac; }
+
+    /* Cards & Dashboard Grids */
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      display: flex; flex-direction: column;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.35);
+    }
+    .card-hdr {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; flex-wrap: wrap;
+      background: rgba(15, 23, 38, 0.6);
+    }
+    .card-title {
+      font-size: 12px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.75px; color: var(--cyan);
+      display: flex; align-items: center; gap: 8px;
+    }
+    .card-tools { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .mini-btn {
+      font-size: 11px; font-weight: 600;
+      padding: 3px 8px; border-radius: 6px;
+      border: 1px solid var(--border);
+      background: rgba(15, 23, 42, 0.8);
+      color: var(--muted); cursor: pointer; transition: 0.14s;
+    }
+    .mini-btn:hover { color: #fff; border-color: rgba(148, 163, 184, 0.45); }
+    .mini-btn.active { background: rgba(56, 189, 248, 0.22); border-color: var(--cyan); color: #e0f2fe; }
+    .card-body { padding: 12px; position: relative; flex: 1; }
+
+    /* Row 1: Map (7 cols) + Live Scanline Unroller (5 cols) */
+    .grid-hero {
+      display: grid;
+      grid-template-columns: 1.45fr 1fr;
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+    .canvas-box { position: relative; width: 100%; height: 475px; border-radius: 8px; overflow: hidden; background: #070c15; }
+    .canvas-box canvas { display: block; width: 100%; height: 100%; }
+
+    .map-hud {
+      position: absolute; left: 10px; bottom: 10px;
+      background: rgba(7, 11, 18, 0.82); backdrop-filter: blur(8px);
+      border: 1px solid var(--border); border-radius: 9px;
+      padding: 8px 11px; font-family: var(--mono); font-size: 11px;
+      display: grid; grid-template-columns: repeat(3, auto); gap: 4px 16px;
+      pointer-events: none;
+    }
+    .map-hud span { color: var(--muted); }
+    .map-hud b { color: #f8fafc; }
+
+    /* Live MSU-MR Unroller */
+    .unroll-wrap {
+      position: relative; width: 100%; height: 475px;
+      background: #060911; border-radius: 8px; overflow: hidden;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .unroll-stage {
+      position: relative; height: 100%; aspect-ratio: 2800 / 4008;
+      max-width: 100%; overflow: hidden; border: 1px solid rgba(56, 189, 248, 0.25);
+      background: repeating-linear-gradient(0deg, #0b1120 0px, #0b1120 3px, #090e1a 3px, #090e1a 6px);
+    }
+    .unroll-stage img {
+      width: 100%; height: 100%; object-fit: cover; display: block;
+    }
+    .unroll-mask {
+      position: absolute; left: 0; right: 0; top: 0;
+      background: rgba(6, 10, 18, 0.92);
+      border-bottom: 2px solid var(--green);
+      box-shadow: 0 3px 18px rgba(34, 197, 94, 0.75);
+      pointer-events: none; transition: height 0.06s linear;
+    }
+    .unroll-meta {
+      position: absolute; right: 10px; bottom: 10px;
+      background: rgba(7, 11, 18, 0.84); backdrop-filter: blur(8px);
+      border: 1px solid var(--border); border-radius: 8px;
+      padding: 7px 10px; font-family: var(--mono); font-size: 11px;
+      color: var(--muted);
+    }
+    .unroll-meta b { color: var(--green); }
+
+    /* Row 2: Full-width Interactive Telemetry Chart */
+    .chart-box { position: relative; width: 100%; height: 265px; cursor: crosshair; }
+    .chart-box canvas { display: block; width: 100%; height: 100%; }
+    .chart-tooltip {
+      position: absolute; pointer-events: none; display: none;
+      background: rgba(7, 11, 18, 0.94); border: 1px solid var(--cyan);
+      border-radius: 8px; padding: 7px 10px; font-family: var(--mono); font-size: 11px;
+      z-index: 10; white-space: nowrap; box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+    }
+
+    /* Row 3: 3-column RF & Radar Rack */
+    .grid-rf {
+      display: grid;
+      grid-template-columns: 1.45fr 0.95fr 0.95fr;
+      gap: 14px;
+      margin: 14px 0 26px;
+    }
+    .spec-box { height: 155px; position: relative; margin-bottom: 8px; }
+    .spec-box canvas { display: block; width: 100%; height: 100%; }
+    .wf-box {
+      position: relative; height: 185px; border-radius: 7px; overflow: hidden;
+      border: 1px solid var(--border); cursor: pointer; background: #070b12;
+    }
+    .wf-box img { width: 100%; height: 100%; object-fit: fill; display: block; }
+    .wf-cursor {
+      position: absolute; left: 0; right: 0; height: 2px;
+      background: #ffffff; box-shadow: 0 0 8px #f43f5e, 0 0 3px #fff;
+      pointer-events: none;
+    }
+    .wf-axis {
+      display: flex; justify-content: space-between;
+      font-family: var(--mono); font-size: 10px; color: var(--dim);
+      margin-top: 4px;
+    }
+
+    .polar-box { height: 356px; position: relative; }
+    .polar-box canvas { display: block; width: 100%; height: 100%; }
+
+    /* OQPSK & FEC Rack */
+    .const-box { height: 190px; position: relative; margin-bottom: 10px; }
+    .const-box canvas { display: block; width: 100%; height: 100%; }
+    .fec-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; font-family: var(--mono); font-size: 11px; }
+    .fec-cell {
+      background: rgba(15, 23, 42, 0.85); border: 1px solid var(--border);
+      border-radius: 8px; padding: 7px 9px;
+    }
+    .fec-cell .lbl { color: var(--dim); font-size: 10px; text-transform: uppercase; }
+    .fec-cell .val { color: #f8fafc; font-weight: 700; font-size: 13px; margin-top: 2px; }
+    .fec-cell .val.ok { color: var(--green); }
+    .fec-cell .val.warn { color: var(--amber); }
+    .rs-leds { display: flex; gap: 6px; margin-top: 4px; }
+    .rs-led {
+      width: 22px; height: 20px; border-radius: 5px;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-weight: 700; font-size: 11px;
+      background: rgba(34, 197, 94, 0.22); border: 1px solid var(--green); color: #86efac;
+    }
+    .rs-led.off { background: rgba(51, 65, 85, 0.35); border-color: #475569; color: #64748b; }
+
+    /* Section Headings */
+    .sec-hdr {
+      display: flex; align-items: flex-end; justify-content: space-between;
+      gap: 12px; flex-wrap: wrap;
+      margin: 34px 0 14px; padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .sec-hdr h2 { font-size: 20px; font-weight: 700; letter-spacing: -0.2px; }
+    .sec-hdr h2 span { color: var(--cyan); }
+    .sec-hdr p { font-size: 13px; color: var(--muted); }
+
+    /* Split Image Comparator */
+    .compare-grid { display: grid; grid-template-columns: 1.1fr 1fr; gap: 16px; align-items: start; }
+    .compare-box {
+      position: relative; width: 100%; aspect-ratio: 2800 / 4008; max-height: 760px;
+      margin: 0 auto; border-radius: 12px; overflow: hidden;
+      border: 1px solid var(--border); background: #05080f; user-select: none;
+    }
+    .compare-box img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    .compare-top { clip-path: inset(0 50% 0 0); }
+    .compare-handle {
+      position: absolute; top: 0; bottom: 0; left: 50%; width: 2px;
+      background: var(--cyan); box-shadow: 0 0 12px var(--cyan);
+      cursor: ew-resize; z-index: 5;
+    }
+    .compare-knob {
+      position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      width: 38px; height: 38px; border-radius: 50%;
+      background: rgba(15, 23, 38, 0.92); border: 2px solid var(--cyan);
+      color: #fff; font-weight: 700; font-size: 14px;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 4px 18px rgba(0,0,0,0.6);
+    }
+    .compare-tag {
+      position: absolute; top: 12px; padding: 4px 10px; border-radius: 7px;
+      background: rgba(7, 11, 18, 0.82); border: 1px solid var(--border);
+      font-size: 11px; font-weight: 700; z-index: 4;
+    }
+    .compare-tag.left { left: 12px; color: var(--cyan); }
+    .compare-tag.right { right: 12px; color: var(--green); }
+
+    .thumbs-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .thumb-card {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 11px; overflow: hidden; cursor: pointer; transition: 0.16s;
+    }
+    .thumb-card:hover { border-color: var(--cyan); transform: translateY(-2px); }
+    .thumb-card img { width: 100%; height: 170px; object-fit: cover; display: block; }
+    .thumb-card .cap { padding: 8px 10px; font-size: 12px; font-weight: 600; color: var(--text); }
+    .thumb-card .sub { padding: 0 10px 9px; font-size: 11px; color: var(--muted); }
+
+    /* Field Gallery & Video */
+    .field-grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 16px; }
+    .video-card video { width: 100%; max-height: 430px; background: #000; display: block; border-radius: 8px; }
+    .photo-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .photo-item {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 10px; overflow: hidden; cursor: pointer; transition: 0.16s;
+    }
+    .photo-item:hover { border-color: var(--cyan); transform: translateY(-2px); }
+    .photo-item img { width: 100%; height: 145px; object-fit: cover; display: block; }
+    .photo-item .pcap { padding: 7px 9px; font-size: 11px; color: var(--muted); line-height: 1.35; }
+    .photo-item .pcap b { color: var(--text); display: block; margin-bottom: 2px; }
+
+    /* Ecosystem Cross-Reference Cards */
+    .eco-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+    .eco-card {
+      background: linear-gradient(160deg, rgba(15, 23, 38, 0.94), rgba(10, 16, 28, 0.96));
+      border: 1px solid var(--border); border-radius: 14px; padding: 18px;
+      display: flex; flex-direction: column; justify-content: space-between; gap: 12px;
+      transition: 0.16s;
+    }
+    .eco-card:hover { border-color: var(--cyan); transform: translateY(-2px); }
+    .eco-badge {
+      display: inline-block; font-size: 10px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.8px; padding: 3px 8px; border-radius: 6px; width: fit-content;
+    }
+    .eco-card h3 { font-size: 16px; color: #f8fafc; margin-top: 4px; }
+    .eco-card p { font-size: 13px; color: var(--muted); }
+    .eco-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+
+    /* Lightbox Modal */
+    .modal {
+      position: fixed; inset: 0; z-index: 90;
+      background: rgba(3, 6, 12, 0.92); backdrop-filter: blur(10px);
+      display: none; align-items: center; justify-content: center; padding: 24px;
+    }
+    .modal.open { display: flex; }
+    .modal-inner {
+      max-width: 1100px; max-height: 92vh; width: 100%;
+      background: var(--panel-solid); border: 1px solid var(--border-hi);
+      border-radius: 14px; overflow: hidden; display: flex; flex-direction: column;
+    }
+    .modal-hdr {
+      padding: 11px 16px; border-bottom: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .modal-body { padding: 14px; overflow: auto; text-align: center; }
+    .modal-body img, .modal-body video { max-width: 100%; max-height: 75vh; border-radius: 8px; }
+    .modal-desc { margin-top: 10px; font-size: 13px; color: var(--muted); text-align: left; }
+
+    footer {
+      margin-top: 42px; padding-top: 18px; border-top: 1px solid var(--border);
+      display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px;
+      font-size: 12px; color: var(--dim);
+    }
+    footer a { color: var(--cyan); text-decoration: none; }
+
+    @media (max-width: 1180px) {
+      .kpi-strip { grid-template-columns: repeat(3, 1fr); }
+      .grid-hero, .grid-rf, .compare-grid, .field-grid, .eco-grid { grid-template-columns: 1fr; }
+      .photo-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (max-width: 640px) {
+      .kpi-strip { grid-template-columns: repeat(2, 1fr); }
+      .canvas-box, .unroll-wrap { height: 360px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="live-dot"></div>
+      <div>
+        <div class="brand-title">METEOR-M2-4 · <span>137.9 MHz Coastal LRPT Replay</span></div>
+        <div class="brand-sub">2026-12-19 · Gulf of Patras, Greece · RTL-SDR Blog V4 + Meade Infinity 70 V-Dipole</div>
+      </div>
+    </div>
+    <nav class="nav-links">
+      <a class="pill" href="#replay">Mission Replay</a>
+      <a class="pill" href="#imagery">MSU-MR Compare</a>
+      <a class="pill" href="#field">Field Station</a>
+      <a class="pill" href="#ecosystem">Ecosystem</a>
+      <a class="pill accent" href="https://github.com/Chrishack13/meteor-m2-4-coastal-lrpt-capture" target="_blank" rel="noopener">GitHub Repo</a>
+      <a class="pill green" href="https://chrishack13.github.io/meade-infinity70-modular-mount/" target="_blank" rel="noopener">3D Tripod Mount</a>
+    </nav>
+  </header>
+
+  <main class="container">
+    <!-- Top KPI Strip -->
+    <section class="kpi-strip" id="replay">
+      <div class="kpi" style="--kpi-c: #22c55e;">
+        <div class="kpi-val">16.13 dB</div>
+        <div class="kpi-lbl">Peak Demod SNR (Live)</div>
+      </div>
+      <div class="kpi" style="--kpi-c: #38bdf8;">
+        <div class="kpi-val">+20.42 dB</div>
+        <div class="kpi-lbl">Peak Baseband PSD</div>
+      </div>
+      <div class="kpi" style="--kpi-c: #f43f5e;">
+        <div class="kpi-val">84.62° El</div>
+        <div class="kpi-lbl">TCA Max Elevation (821 km)</div>
+      </div>
+      <div class="kpi" style="--kpi-c: #f59e0b;">
+        <div class="kpi-val">99.79%</div>
+        <div class="kpi-lbl">Post-Acq CADU Frame Lock</div>
+      </div>
+      <div class="kpi" style="--kpi-c: #a855f7;">
+        <div class="kpi-val">5,270</div>
+        <div class="kpi-lbl">Valid CCSDS CADU Frames</div>
+      </div>
+      <div class="kpi" style="--kpi-c: #06b6d4;">
+        <div class="kpi-val">8.36 GB</div>
+        <div class="kpi-lbl">2.048 MSPS CF32 IQ Capture</div>
+      </div>
+    </section>
+
+    <!-- Unified Interactive Playback & Timeline Control Deck -->
+    <section class="control-deck">
+      <div class="ctrl-top">
+        <div class="ctrl-left">
+          <button id="btnPlay" class="btn-play">⏸ Pause</button>
+          <div class="speed-group" id="speedGroup">
+            <button class="speed-btn" data-speed="1">1×</button>
+            <button class="speed-btn" data-speed="5">5×</button>
+            <button class="speed-btn active" data-speed="15">15×</button>
+            <button class="speed-btn" data-speed="30">30×</button>
+          </div>
+          <div class="clock-readout">
+            <span class="utc" id="clkUtc">12:55:14 UTC</span>
+            <span class="eet" id="clkEet">14:55:14 EET</span>
+            <span class="phase" id="clkPhase">BASEBAND + CADU LOCK</span>
+          </div>
+        </div>
+        <div style="font-size: 11px; color: var(--muted); display: flex; gap: 14px; align-items: center;">
+          <span><b style="color: #22c55e;">■</b> MSU-MR Lock (12:53–13:03)</span>
+          <span><b style="color: #38bdf8;">■</b> 8.36 GB IQ Baseband (12:55–13:03)</span>
+        </div>
+      </div>
+
+      <div class="scrubber-wrap">
+        <div class="scrubber-bands">
+          <div class="band-lock" id="bandLock"></div>
+          <div class="band-bb" id="bandBb"></div>
+        </div>
+        <input id="timeSlider" class="scrubber" type="range" min="0" max="930" step="0.5" value="254" />
+      </div>
+
+      <div class="event-pills" id="eventPills"></div>
+    </section>
+
+    <!-- Row 1: Ground Track Map + Live MSU-MR Scanline Unroller -->
+    <section class="grid-hero">
+      <div class="card">
+        <div class="card-hdr">
+          <div class="card-title">🛰️ Orbital Ground Track, 2,800 km Swath &amp; RF Downlink</div>
+          <div class="card-tools">
+            <button class="mini-btn active" id="btnSwathMode">Live Reveal Swath</button>
+            <button class="mini-btn active" id="btnHorizon">Radio Horizon</button>
+            <button class="mini-btn active" id="btnLabels">Landmarks</button>
+          </div>
+        </div>
+        <div class="card-body" style="padding: 8px;">
+          <div class="canvas-box">
+            <canvas id="mapCanvas"></canvas>
+            <div class="map-hud" id="mapHud">
+              <div><span>SUB-SAT:</span> <b id="hudLatLon">--</b></div>
+              <div><span>ALTITUDE:</span> <b id="hudAlt">--</b></div>
+              <div><span>SLANT RNG:</span> <b id="hudRng">--</b></div>
+              <div><span>AZ / EL:</span> <b id="hudAzEl">--</b></div>
+              <div><span>DOPPLER:</span> <b id="hudDop">--</b></div>
+              <div><span>RF PSD:</span> <b id="hudPsd" style="color: var(--green);">--</b></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-hdr">
+          <div class="card-title">🌍 Live MSU-MR Scanline Unroller</div>
+          <div class="card-tools" id="unrollSelector">
+            <button class="mini-btn active" data-img="assets/satellite/msa_corrected_map.jpg">MSA Map</button>
+            <button class="mini-btn" data-img="assets/satellite/avhrr_3a21_false_color_corrected.jpg">3a21 SWIR</button>
+            <button class="mini-btn" data-img="assets/satellite/avhrr_221_false_color_corrected.jpg">221 NIR</button>
+            <button class="mini-btn" data-img="assets/satellite/channel_1_vis_red.jpg">Ch1</button>
+            <button class="mini-btn active" id="btnLiveMask">Live Scan</button>
+          </div>
+        </div>
+        <div class="card-body" style="padding: 8px;">
+          <div class="unroll-wrap">
+            <div class="unroll-stage" id="unrollStage" title="Click to inspect full resolution">
+              <img id="unrollImg" src="assets/satellite/msa_corrected_map.jpg" alt="METEOR-M2-4 MSU-MR Decoded Swath" />
+              <div class="unroll-mask" id="unrollMask"></div>
+            </div>
+            <div class="unroll-meta">
+              SCAN PROGRESS: <b id="hudProg">0%</b> · LINE <b id="hudLine">0</b>/4008
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Row 2: Full-Width Interactive Signal, Elevation & Doppler Timeline Chart -->
+    <section class="card">
+      <div class="card-hdr">
+        <div class="card-title">📈 Synchronized Baseband SNR, Twin V-Dipole Lobes, Elevation &amp; Doppler (Click/Drag to Scrub)</div>
+        <div class="card-tools" id="chartToggles">
+          <button class="mini-btn active" data-layer="pk">Peak PSD (dB)</button>
+          <button class="mini-btn active" data-layer="esn0">Es/N0 (dB)</button>
+          <button class="mini-btn active" data-layer="el">Elevation (°)</button>
+          <button class="mini-btn" data-layer="dop">Doppler (kHz)</button>
+        </div>
+      </div>
+      <div class="card-body" style="padding: 8px 12px 10px;">
+        <div class="chart-box" id="chartWrap">
+          <canvas id="telemetryChart"></canvas>
+          <div class="chart-tooltip" id="chartTooltip"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Row 3: Live Real-Baseband FFT + Waterfall | Polar Sky Radar | OQPSK & FEC Rack -->
+    <section class="grid-rf">
+      <div class="card">
+        <div class="card-hdr">
+          <div class="card-title">📡 Real 8.36 GB Baseband FFT Spectrum &amp; Waterfall (137.9 MHz ±160 kHz)</div>
+          <div class="card-tools">
+            <button class="mini-btn active" id="btnPeakHold">Peak Hold</button>
+            <button class="mini-btn" id="btnResetHold">Reset</button>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="spec-box"><canvas id="specCanvas"></canvas></div>
+          <div class="wf-box" id="wfBox" title="Click waterfall to jump to that UTC timestamp">
+            <img src="assets/rf_waterfall.png" alt="Real 8.36 GB Baseband Spectrogram Waterfall" />
+            <div class="wf-cursor" id="wfCursor"></div>
+          </div>
+          <div class="wf-axis">
+            <span>-160 kHz</span><span>-80 kHz</span><span style="color: var(--cyan);">137.900 MHz</span><span>+80 kHz</span><span>+160 kHz</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-hdr">
+          <div class="card-title">🧭 Polar Az/El Skyplot · Patras QTH</div>
+          <div class="card-tools"><span style="font-family: var(--mono); font-size: 11px; color: var(--muted);">Max 84.6° W</span></div>
+        </div>
+        <div class="card-body">
+          <div class="polar-box"><canvas id="polarCanvas"></canvas></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-hdr">
+          <div class="card-title">💠 OQPSK Demodulator &amp; CCSDS FEC</div>
+          <div class="card-tools"><span id="fecBadge" style="font-family: var(--mono); font-size: 11px; color: var(--green); font-weight: 700;">SYNCED</span></div>
+        </div>
+        <div class="card-body">
+          <div class="const-box"><canvas id="constCanvas"></canvas></div>
+          <div class="fec-grid">
+            <div class="fec-cell">
+              <div class="lbl">Est. Demod SNR</div>
+              <div class="val ok" id="fecSnr">-- dB</div>
+            </div>
+            <div class="fec-cell">
+              <div class="lbl">Measured Carrier</div>
+              <div class="val" id="fecFreq">-- Hz</div>
+            </div>
+            <div class="fec-cell">
+              <div class="lbl">Viterbi K=7 r=1/2</div>
+              <div class="val ok" id="fecVit">SYNCED</div>
+            </div>
+            <div class="fec-cell">
+              <div class="lbl">RS(255,223) I=4</div>
+              <div class="rs-leds" id="rsLeds">
+                <span class="rs-led">0</span><span class="rs-led">1</span><span class="rs-led">2</span><span class="rs-led">3</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 2: Interactive MSU-MR Imagery Comparison -->
+    <div class="sec-hdr" id="imagery">
+      <div>
+        <h2>Decoded <span>MSU-MR</span> Composites &amp; Spectral Inspector</h2>
+        <p>Drag the split divider to compare composites across the ~4,300 km continuous swath from Sudan &amp; the Red Sea across Greece to the Baltic.</p>
+      </div>
+      <div class="card-tools">
+        <select id="cmpLeftSel" class="mini-btn" style="padding: 5px 10px;">
+          <option value="assets/satellite/msa_corrected_map.jpg" selected>Left: MSA True-Color + Map</option>
+          <option value="assets/satellite/msa_corrected.jpg">Left: MSA Clean (No Borders)</option>
+          <option value="assets/satellite/avhrr_221_false_color_corrected.jpg">Left: AVHRR 221 False Color</option>
+          <option value="assets/satellite/msa_raw_unfilled_map.jpg">Left: Raw Unfilled MSA</option>
+        </select>
+        <select id="cmpRightSel" class="mini-btn" style="padding: 5px 10px;">
+          <option value="assets/satellite/avhrr_3a21_false_color_corrected.jpg" selected>Right: AVHRR 3a21 (SWIR/NIR/Red)</option>
+          <option value="assets/satellite/avhrr_221_false_color_corrected.jpg">Right: AVHRR 221 (NIR/NIR/Red)</option>
+          <option value="assets/satellite/msa_corrected.jpg">Right: MSA Clean (No Borders)</option>
+          <option value="assets/satellite/msa_corrected_map.jpg">Right: MSA True-Color + Map</option>
+        </select>
+      </div>
+    </div>
+
+    <section class="compare-grid">
+      <div class="compare-box" id="compareBox">
+        <img id="cmpRightImg" src="assets/satellite/avhrr_3a21_false_color_corrected.jpg" alt="Right comparison composite" />
+        <img id="cmpLeftImg" class="compare-top" src="assets/satellite/msa_corrected_map.jpg" alt="Left comparison composite" />
+        <div class="compare-tag left" id="cmpLeftTag">MSA True-Color + Map</div>
+        <div class="compare-tag right" id="cmpRightTag">AVHRR 3a21 (SWIR/NIR/Red)</div>
+        <div class="compare-handle" id="cmpHandle"><div class="compare-knob">⇄</div></div>
+      </div>
+
+      <div class="thumbs-grid">
+        <div class="thumb-card" data-modal-img="assets/satellite/closeup_greece_mediterranean.jpg" data-modal-title="Greece, Peloponnese, Crete, Cyprus &amp; Italy Close-Up (MSA)" data-modal-desc="Native high-resolution crop centered directly over the Gulf of Patras ground station, showing clear winter seas across the Ionian, Aegean &amp; Levantine basins alongside winter cloud bands over Italy and the Balkans.">
+          <img src="assets/satellite/closeup_greece_mediterranean.jpg" alt="Greece Mediterranean close-up" />
+          <div class="cap">Greece &amp; Mediterranean Close-Up</div>
+          <div class="sub">Direct overhead TCA region · Crete, Cyprus, Italy</div>
+        </div>
+        <div class="thumb-card" data-modal-img="assets/satellite/avhrr_3a21_false_color_corrected.jpg" data-modal-title="AVHRR 3a21 False Color (SWIR 1.7μm / NIR 0.9μm / Vis 0.6μm)" data-modal-desc="Shortwave infrared (Channel 3a) separates ice-crystal cirrus clouds (cyan) from liquid water clouds (white) and reveals the lush Nile Valley &amp; Delta contrasting sharply against the Sahara desert.">
+          <img src="assets/satellite/avhrr_3a21_false_color_corrected.jpg" alt="AVHRR 3a21 False Color" />
+          <div class="cap">AVHRR 3a21 False Color (SWIR)</div>
+          <div class="sub">Ice clouds (cyan) vs desert &amp; Nile vegetation</div>
+        </div>
+        <div class="thumb-card" data-modal-img="assets/satellite/channel_1_vis_red.jpg" data-modal-title="MSU-MR Channel 1 · Visible Red (0.5–0.7 μm)" data-modal-desc="Raw 1,568 × 4,008 px Channel 1 visible red radiometry (97.60% raw line completeness prior to SatDump fill interpolation).">
+          <img src="assets/satellite/channel_1_vis_red.jpg" alt="MSU-MR Channel 1 Visible Red" />
+          <div class="cap">Channel 1 · Visible Red (0.6 μm)</div>
+          <div class="sub">1,568 × 4,008 px · 97.60% raw completeness</div>
+        </div>
+        <div class="thumb-card" data-modal-img="assets/satellite/channel_3a_swir.jpg" data-modal-title="MSU-MR Channel 3a · Shortwave IR (1.6–1.8 μm)" data-modal-desc="Daytime SWIR band distinguishing snow/ice cover and high-altitude ice clouds (dark absorbing in 1.6 μm) from low liquid-water clouds (bright).">
+          <img src="assets/satellite/channel_3a_swir.jpg" alt="MSU-MR Channel 3a SWIR" />
+          <div class="cap">Channel 3a · Shortwave IR (1.7 μm)</div>
+          <div class="sub">1,568 × 4,016 px · Cloud phase discrimination</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 3: Field Deployment Gallery & Rain Video -->
+    <div class="sec-hdr" id="field">
+      <div>
+        <h2>Coastal <span>Field Deployment</span> (Caught in the Rain)</h2>
+        <p>Live pebble-beach capture overlooking the Gulf of Patras — open maritime horizon, raindrops on screen, 16.13 dB peak SNR.</p>
+      </div>
+    </div>
+
+    <section class="field-grid">
+      <div class="card video-card">
+        <div class="card-hdr">
+          <div class="card-title">🎥 Live Beach Pass Clip · 16.13 dB Peak SNR in Rain</div>
+          <div class="card-tools"><span style="font-family: var(--mono); font-size: 11px; color: var(--green);">12:57:59 UTC · 2.70 GB Rec</span></div>
+        </div>
+        <div class="card-body">
+          <video controls preload="metadata" poster="assets/field/satdump_rain_overview_14_5db.jpg">
+            <source src="assets/field/field_pass_16_1db_rain.mp4" type="video/mp4" />
+          </video>
+          <p style="font-size: 12px; color: var(--muted); margin-top: 10px;">
+            Recorded live on the beach at 14:58 EET (12:58 UTC): tight green OQPSK constellation at <b style="color: #86efac;">16.132 dB Peak SNR</b>,
+            Viterbi BER <b style="color: #e2e8f0;">0.006104</b>, all four Reed-Solomon interleavers locked, panning across the pebbles to the
+            RTL-SDR Blog V4 and the <b style="color: #7dd3fc;">Meade Infinity 70 tripod</b> carrying the 120° horizontal V-dipole.
+          </p>
+        </div>
+      </div>
+
+      <div class="photo-grid">
+        <div class="photo-item" data-modal-img="assets/field/beach_tripod_vdipole_gulf_of_patras.jpg" data-modal-title="Meade Infinity 70 Tripod + 3D-Printed v2.1 Adapter &amp; V-Dipole" data-modal-desc="The parametric 3D-printed zero-play level adapter (meade-infinity70-modular-mount) compensates the cast Y-fork's 45.6° pitch to hold the 137 MHz 120° V-dipole dead-level overlooking the Gulf of Patras.">
+          <img src="assets/field/beach_tripod_vdipole_gulf_of_patras.jpg" alt="Tripod on beach" />
+          <div class="pcap"><b>Tripod &amp; 120° V-Dipole</b>Gulf of Patras sea horizon</div>
+        </div>
+        <div class="photo-item" data-modal-img="assets/field/beach_station_full_deployment.jpg" data-modal-title="Portable Coastal Ground Station" data-modal-desc="Complete portable receive chain on the pebble beach: 137 MHz V-dipole → coax → RTL-SDR Blog V4 resting on a pebble → USB cable → Lenovo laptop running SatDump v1.2.2.">
+          <img src="assets/field/beach_station_full_deployment.jpg" alt="Full beach station" />
+          <div class="pcap"><b>Full Portable Station</b>Tripod → RTL-SDR → Laptop</div>
+        </div>
+        <div class="photo-item" data-modal-img="assets/field/satdump_rain_constellation_15_2db.jpg" data-modal-title="15.2 dB Peak SNR OQPSK Constellation (Raindrops on Screen)" data-modal-desc="Crystal-tight four-quadrant OQPSK constellation photographed in the rain: SNR 15.08 dB, Peak 15.22 dB, Avg 14.60 dB, Freq -586.6 Hz, Viterbi SYNCED.">
+          <img src="assets/field/satdump_rain_constellation_15_2db.jpg" alt="15.2 dB constellation" />
+          <div class="pcap"><b>15.2 dB Constellation</b>4-point OQPSK lock in rain</div>
+        </div>
+        <div class="photo-item" data-modal-img="assets/field/satdump_rain_spectrum_137_9mhz.jpg" data-modal-title="Live 137.9 MHz OQPSK Raised-Cosine Lobe" data-modal-desc="Clean ~110 kHz OQPSK spectral hump towering ~18–20 dB above the quiet coastal VHF noise floor on 137.900 MHz with zero urban QRM.">
+          <img src="assets/field/satdump_rain_spectrum_137_9mhz.jpg" alt="137.9 MHz spectrum" />
+          <div class="pcap"><b>137.9 MHz Spectrum</b>Zero urban VHF noise floor</div>
+        </div>
+        <div class="photo-item" data-modal-img="assets/field/satdump_rain_14_7db_ber_0048.jpg" data-modal-title="SatDump Live Recorder · Viterbi BER 0.004883" data-modal-desc="829.9 MB into the 8.36 GB CF32 baseband recording: Peak SNR 14.70 dB, Viterbi BER 0.004883, Deframer SYNCED, RS 0 1 2 3 all green.">
+          <img src="assets/field/satdump_rain_14_7db_ber_0048.jpg" alt="SatDump BER 0.0048" />
+          <div class="pcap"><b>Viterbi BER 0.00488</b>RS 0 1 2 3 · 830 MB rec</div>
+        </div>
+        <div class="photo-item" data-modal-img="assets/field/satdump_night_pass_rf_settings.jpg" data-modal-title="RF Configuration Reference (03:38 AM Pre-Dawn Pass)" data-modal-desc="Exact RTL-SDR settings carried into the midday beach pass: 137.900 MHz, 2.048 MSPS, LNA Gain 49.6 dB, AGC Off, Bias-Tee Off, 0 ppm, FFT 8192.">
+          <img src="assets/field/satdump_night_pass_rf_settings.jpg" alt="SatDump RF settings" />
+          <div class="pcap"><b>RF Settings Reference</b>2.048 MSPS · 49.6 dB LNA</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 4: Connected GitHub Ecosystem -->
+    <div class="sec-hdr" id="ecosystem">
+      <div>
+        <h2>Connected <span>Ground Station Ecosystem</span></h2>
+        <p>This coastal mission field-tests hardware and software across my interconnected open-source satellite repositories.</p>
+      </div>
+    </div>
+
+    <section class="eco-grid">
+      <div class="eco-card">
+        <div>
+          <span class="eco-badge" style="background: rgba(249, 115, 22, 0.16); color: #fdba74; border: 1px solid rgba(249, 115, 22, 0.35);">Mechanical Hardware · CAD</span>
+          <h3>Meade Infinity 70 Modular Mount</h3>
+          <p>The exact parametric OpenSCAD &amp; 3D-printed zero-play level adapter (<code>v2.1</code>) deployed on the beach — compensating the Meade Y-fork's 45.6° pitch to level the 137 MHz V-dipole at 0.0° and prepare for a motorized 2-axis Az/El stepper tracker.</p>
+        </div>
+        <div class="eco-actions">
+          <a class="pill accent" href="https://chrishack13.github.io/meade-infinity70-modular-mount/" target="_blank" rel="noopener">Launch 3D Viewer</a>
+          <a class="pill" href="https://github.com/Chrishack13/meade-infinity70-modular-mount" target="_blank" rel="noopener">GitHub Repo</a>
+        </div>
+      </div>
+
+      <div class="eco-card">
+        <div>
+          <span class="eco-badge" style="background: rgba(56, 189, 248, 0.16); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.35);">Native SDR · Orbital DSP</span>
+          <h3>MeteorTrack Unified Ground Station</h3>
+          <p>Custom C++20/OpenGL desktop ground station merging SatDump's real compiled DSP/FEC pipeline with Gpredict's <code>sgpsdp</code> SGP4/Doppler engine &amp; Lock-Safe NCO — directly capable of replaying the 8.36 GB <code>.cf32</code> baseband captured here through its Comm Pipeline Visualizer.</p>
+        </div>
+        <div class="eco-actions">
+          <a class="pill accent" href="https://github.com/Chrishack13/MeteorTrack" target="_blank" rel="noopener">Explore MeteorTrack</a>
+        </div>
+      </div>
+
+      <div class="eco-card">
+        <div>
+          <span class="eco-badge" style="background: rgba(34, 197, 94, 0.16); color: #86efac; border: 1px solid rgba(34, 197, 94, 0.35);">Open Mission Archive</span>
+          <h3>Reproducible CADU &amp; Analysis Pipeline</h3>
+          <p>All 5,270 CCSDS CADU frames (<code>5.4 MB</code>), SatDump <code>product.cbor</code> &amp; <code>dataset.json</code>, exact pass TLEs, extracted <code>pass_telemetry.json</code>, and the streaming Python baseband analyzer are published directly in this repository.</p>
+        </div>
+        <div class="eco-actions">
+          <a class="pill green" href="https://github.com/Chrishack13/meteor-m2-4-coastal-lrpt-capture" target="_blank" rel="noopener">Browse Data &amp; Scripts</a>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      <div>METEOR-M2-4 (NORAD 59051) · 2026-12-19 12:51–13:06 UTC · Gulf of Patras, Greece (38.28°N, 21.75°E)</div>
+      <div>Built by <a href="https://github.com/Chrishack13" target="_blank" rel="noopener">Chrishack13</a> · Open-Source RF &amp; Satellite Telemetry Showcase</div>
+    </footer>
+  </main>
+
+  <!-- Lightbox Modal -->
+  <div class="modal" id="lightbox">
+    <div class="modal-inner">
+      <div class="modal-hdr">
+        <strong id="modalTitle" style="font-size: 14px; color: #f8fafc;">Preview</strong>
+        <button class="mini-btn" id="modalClose">✕ Close</button>
+      </div>
+      <div class="modal-body" id="modalBody"></div>
+    </div>
+  </div>
+
+  <!-- Local Self-Contained Telemetry & Cartographic Vector Bundles -->
+  <script src="data/map_vectors.js"></script>
+  <script src="data/pass_telemetry.js"></script>
+  <script>
+  (function () {
+    const T = window.PASS_TELEMETRY;
+    const MV = window.MAP_VECTORS;
+    const track = T.track;
+    const N = track.length;
+    const t0Unix = track[0].tu;
+    const tMax = track[N - 1].t; // 930s
+
+    // State
+    let curTime = 254; // start right as 8.36 GB baseband begins (12:55:14 UTC) so live spectrum is immediately active!
+    let playing = true;
+    let speed = 15;
+    let lastFrameMs = performance.now();
+    let swathLiveReveal = true;
+    let showHorizon = true;
+    let showLabels = true;
+    let liveUnrollMask = true;
+    let peakHoldOn = true;
+    let peakHoldBins = null;
+    const chartLayers = { pk: true, esn0: true, el: true, dop: false };
+
+    // Load map images
+    const imgBasemap = new Image();
+    imgBasemap.src = "assets/basemap_med_dark.jpg";
+    const imgSwath = new Image();
+    imgSwath.src = "assets/swath_projected_crop.png";
+
+    // DOM Elements
+    const slider = document.getElementById("timeSlider");
+    const btnPlay = document.getElementById("btnPlay");
+    const clkUtc = document.getElementById("clkUtc");
+    const clkEet = document.getElementById("clkEet");
+    const clkPhase = document.getElementById("clkPhase");
+    const mapCanvas = document.getElementById("mapCanvas");
+    const chartCanvas = document.getElementById("telemetryChart");
+    const specCanvas = document.getElementById("specCanvas");
+    const polarCanvas = document.getElementById("polarCanvas");
+    const constCanvas = document.getElementById("constCanvas");
+    const wfCursor = document.getElementById("wfCursor");
+    const unrollImg = document.getElementById("unrollImg");
+    const unrollMask = document.getElementById("unrollMask");
+
+    // Set scrubber colored window bands
+    const scanStartS = (T.events.find(e => e.id === "first_lock").t_unix - t0Unix);
+    const scanEndS = (T.events.find(e => e.id === "last_scan").t_unix - t0Unix);
+    const bbStartS = (T.baseband.start_unix - t0Unix);
+    const bbEndS = (T.baseband.end_unix - t0Unix);
+    document.getElementById("bandLock").style.left = (scanStartS / tMax * 100) + "%";
+    document.getElementById("bandLock").style.width = ((scanEndS - scanStartS) / tMax * 100) + "%";
+    document.getElementById("bandBb").style.left = (bbStartS / tMax * 100) + "%";
+    document.getElementById("bandBb").style.width = ((bbEndS - bbStartS) / tMax * 100) + "%";
+
+    // Build Event Quick-Jump Pills
+    const evContainer = document.getElementById("eventPills");
+    T.events.forEach(ev => {
+      const btn = document.createElement("button");
+      btn.className = "ev-pill" + (ev.kind === "tca" ? " tca" : (ev.kind === "photo" || ev.kind === "video" ? " media" : ""));
+      const icon = ev.kind === "photo" ? "📸 " : ev.kind === "video" ? "🎥 " : ev.kind === "tca" ? "★ " : ev.kind === "peak" ? "🔥 " : "";
+      btn.textContent = `${icon}${ev.label}`;
+      btn.title = `${ev.utc} UTC — ${ev.desc}`;
+      btn.addEventListener("click", () => {
+        curTime = Math.max(0, Math.min(tMax, ev.t_unix - t0Unix));
+        slider.value = curTime;
+        if (ev.img || ev.video) openEventModal(ev);
+        renderAll(performance.now());
+      });
+      evContainer.appendChild(btn);
+    });
+
+    // Helper: interpolate telemetry point at continuous time t (0..930s)
+    function sampleTrack(t) {
+      const clamped = Math.max(0, Math.min(tMax, t));
+      const i0 = Math.floor(clamped);
+      const i1 = Math.min(N - 1, i0 + 1);
+      const f = clamped - i0;
+      const a = track[i0], b = track[i1];
+      const lerp = (x, y) => x + (y - x) * f;
+      const lerpNull = (x, y) => (x !== null && y !== null) ? lerp(x, y) : (x !== null ? x : y);
+      // Azimuth shortest angle
+      let daz = b.az - a.az;
+      if (daz > 180) daz -= 360;
+      if (daz < -180) daz += 360;
+      return {
+        t: clamped,
+        tu: lerp(a.tu, b.tu),
+        utc: a.utc,
+        eet: a.eet,
+        lat: lerp(a.lat, b.lat),
+        lon: lerp(a.lon, b.lon),
+        alt: lerp(a.alt, b.alt),
+        az: (a.az + daz * f + 360) % 360,
+        el: lerp(a.el, b.el),
+        rng: lerp(a.rng, b.rng),
+        dop: lerp(a.dop, b.dop),
+        swL: [lerp(a.swL[0], b.swL[0]), lerp(a.swL[1], b.swL[1])],
+        swR: [lerp(a.swR[0], b.swR[0]), lerp(a.swR[1], b.swR[1])],
+        pk: lerpNull(a.pk, b.pk),
+        esn0: lerpNull(a.esn0, b.esn0),
+        fm: lerpNull(a.fm, b.fm),
+        lock: lerp(a.lock, b.lock),
+        prog: lerp(a.prog, b.prog),
+      };
+    }
+
+    // Helper: HiDPI canvas resize
+    function prepCanvas(cv) {
+      const rect = cv.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = Math.max(10, Math.round(rect.width * dpr));
+      const h = Math.max(10, Math.round(rect.height * dpr));
+      if (cv.width !== w || cv.height !== h) {
+        cv.width = w; cv.height = h;
+      }
+      const ctx = cv.getContext("2d");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { ctx, w: rect.width, h: rect.height };
+    }
+
+    // -----------------------------------------------------------------------
+    // 1. Render Ground-Track & Live Swath Map
+    // -----------------------------------------------------------------------
+    const landmarks = [
+      { name: "Athens", lat: 37.98, lon: 23.73 },
+      { name: "Crete", lat: 35.24, lon: 24.81 },
+      { name: "Cyprus", lat: 35.13, lon: 33.43 },
+      { name: "Rome", lat: 41.90, lon: 12.50 },
+      { name: "Cairo", lat: 30.04, lon: 31.24 },
+      { name: "Istanbul", lat: 41.01, lon: 28.98 },
+      { name: "Vienna", lat: 48.21, lon: 16.37 },
+      { name: "Warsaw", lat: 52.23, lon: 21.01 },
+    ];
+
+    function renderMap(pt, nowMs) {
+      const { ctx, w, h } = prepCanvas(mapCanvas);
+      const B = MV.bounds; // lon -14..54, lat 6..64
+      const ll = (lon, lat) => [
+        (lon - B.lon_min) / (B.lon_max - B.lon_min) * w,
+        (B.lat_max - lat) / (B.lat_max - B.lat_min) * h
+      ];
+
+      ctx.fillStyle = "#080d18";
+      ctx.fillRect(0, 0, w, h);
+
+      if (imgBasemap.complete && imgBasemap.naturalWidth > 0) {
+        ctx.drawImage(imgBasemap, 0, 0, w, h);
+      }
+
+      // Graticule
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.11)";
+      ctx.lineWidth = 1;
+      for (let lon = -10; lon <= 50; lon += 10) {
+        const [x] = ll(lon, 30);
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+      }
+      for (let lat = 10; lat <= 60; lat += 10) {
+        const [, y] = ll(20, lat);
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+      }
+
+      // Georeferenced Projected Satellite Swath (Live Progressive Reveal or Full)
+      if (imgSwath.complete && imgSwath.naturalWidth > 0 && (pt.prog > 0 || !swathLiveReveal)) {
+        ctx.save();
+        if (swathLiveReveal) {
+          const [, yCut] = ll(pt.lon, pt.lat);
+          ctx.beginPath();
+          ctx.rect(0, Math.max(0, yCut), w, h - Math.max(0, yCut));
+          ctx.clip();
+        }
+        ctx.globalAlpha = 0.84;
+        ctx.drawImage(imgSwath, 0, 0, w, h);
+        ctx.restore();
+      }
+
+      // Country Borders
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.25)";
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      for (const poly of MV.borders) {
+        for (let i = 0; i < poly.length; i++) {
+          const [x, y] = ll(poly[i][0], poly[i][1]);
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+      }
+      ctx.stroke();
+
+      // Coastlines
+      ctx.strokeStyle = "rgba(186, 230, 253, 0.45)";
+      ctx.lineWidth = 1.05;
+      ctx.beginPath();
+      for (const poly of MV.coasts) {
+        for (let i = 0; i < poly.length; i++) {
+          const [x, y] = ll(poly[i][0], poly[i][1]);
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+      }
+      ctx.stroke();
+
+      // Radio Horizon Circle around Patras QTH
+      if (showHorizon) {
+        ctx.save();
+        ctx.setLineDash([5, 4]);
+        ctx.strokeStyle = "rgba(56, 189, 248, 0.45)";
+        ctx.lineWidth = 1.25;
+        ctx.beginPath();
+        T.horizon_ring.forEach((p, idx) => {
+          const [x, y] = ll(p[1], p[0]);
+          if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Landmark Labels
+      if (showLabels) {
+        ctx.font = "600 10px " + getComputedStyle(document.body).fontFamily;
+        ctx.fillStyle = "rgba(203, 213, 225, 0.72)";
+        for (const lm of landmarks) {
+          const [x, y] = ll(lm.lon, lm.lat);
+          ctx.beginPath();
+          ctx.arc(x, y, 2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillText(lm.name, x + 5, y + 3);
+        }
+      }
+
+      // Full Orbital Ground Track (dashed future)
+      ctx.save();
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.38)";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      for (let i = 0; i < N; i += 4) {
+        const [x, y] = ll(track[i].lon, track[i].lat);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+      ctx.restore();
+
+      // Traversed Ground Track (solid bright cyan)
+      const endI = Math.floor(pt.t);
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      for (let i = 0; i <= endI; i += 2) {
+        const [x, y] = ll(track[i].lon, track[i].lat);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      const [sx, sy] = ll(pt.lon, pt.lat);
+      ctx.lineTo(sx, sy);
+      ctx.stroke();
+
+      // Active MSU-MR 2,800 km Scan Swath Beam
+      const [lx, ly] = ll(pt.swL[1], pt.swL[0]);
+      const [rx, ry] = ll(pt.swR[1], pt.swR[0]);
+      ctx.strokeStyle = pt.lock > 0.3 ? "rgba(34, 197, 94, 0.9)" : "rgba(148, 163, 184, 0.45)";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.moveTo(lx, ly); ctx.lineTo(rx, ry); ctx.stroke();
+
+      // QTH Marker & Live RF Downlink Beam!
+      const [qx, qy] = ll(T.mission.qth.lon, T.mission.qth.lat);
+      if (pt.el > 0) {
+        const strong = (pt.pk !== null && pt.pk >= 12);
+        ctx.save();
+        ctx.strokeStyle = strong ? "rgba(34, 197, 94, 0.92)" : (pt.lock > 0 ? "rgba(56, 189, 248, 0.85)" : "rgba(148, 163, 184, 0.4)");
+        ctx.lineWidth = strong ? 2.6 : 1.7;
+        ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(qx, qy); ctx.stroke();
+
+        // Animated RF telemetry pulses flowing down the link
+        const pulseCount = strong ? 3 : 2;
+        for (let k = 0; k < pulseCount; k++) {
+          const frac = ((nowMs * 0.0012 + k / pulseCount) % 1);
+          const px = sx + (qx - sx) * frac;
+          const py = sy + (qy - sy) * frac;
+          ctx.fillStyle = strong ? "#fde047" : "#7dd3fc";
+          ctx.beginPath(); ctx.arc(px, py, strong ? 3.2 : 2.4, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // Patras QTH Pulse Ring
+      const rPulse = 6 + 6 * ((nowMs * 0.001) % 1);
+      ctx.strokeStyle = `rgba(244, 63, 94, ${1 - ((nowMs * 0.001) % 1)})`;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(qx, qy, rPulse, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = "#f43f5e";
+      ctx.beginPath(); ctx.arc(qx, qy, 4.2, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.2; ctx.stroke();
+
+      // QTH Label Pill
+      ctx.fillStyle = "rgba(10, 14, 23, 0.85)";
+      ctx.strokeStyle = "rgba(244, 63, 94, 0.7)";
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.roundRect(qx + 8, qy - 10, 82, 18, 4); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#fda4af";
+      ctx.font = "700 10px " + getComputedStyle(document.body).fontFamily;
+      ctx.fillText("PATRAS QTH", qx + 14, qy + 2);
+
+      // METEOR-M2-4 Spacecraft Icon
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.fillStyle = "#38bdf8";
+      ctx.fillRect(-14, -3, 9, 6);
+      ctx.fillRect(5, -3, 9, 6);
+      ctx.strokeStyle = "#bae6fd"; ctx.lineWidth = 0.8;
+      ctx.strokeRect(-14, -3, 9, 6);
+      ctx.strokeRect(5, -3, 9, 6);
+      ctx.fillStyle = "#f8fafc";
+      ctx.beginPath(); ctx.arc(0, 0, 4.5, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = pt.lock > 0 ? "#22c55e" : "#94a3b8"; ctx.lineWidth = 1.6; ctx.stroke();
+      ctx.restore();
+
+      const lblX = sx > w - 115 ? sx - 96 : sx + 16;
+      ctx.fillStyle = "rgba(10, 14, 23, 0.88)";
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.75)";
+      ctx.beginPath(); ctx.roundRect(lblX, sy - 10, 86, 18, 4); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#f8fafc";
+      ctx.fillText("METEOR-M2-4", lblX + 6, sy + 2);
+    }
+
+    // -----------------------------------------------------------------------
+    // 2. Render Interactive Telemetry Chart (SNR, Elevation, Doppler)
+    // -----------------------------------------------------------------------
+    const chartPad = { l: 44, r: 44, t: 18, b: 26 };
+
+    function renderTelemetryChart(pt) {
+      const { ctx, w, h } = prepCanvas(chartCanvas);
+      const pw = w - chartPad.l - chartPad.r;
+      const ph = h - chartPad.t - chartPad.b;
+
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = "#0b111e";
+      ctx.fillRect(chartPad.l, chartPad.t, pw, ph);
+
+      const xOf = (sec) => chartPad.l + (sec / tMax) * pw;
+      const yDb = (db) => chartPad.t + ph - (Math.max(0, Math.min(24, db)) / 24) * ph;
+      const yEl = (el) => chartPad.t + ph - (Math.max(0, Math.min(90, el)) / 90) * ph;
+      const yDop = (khz) => chartPad.t + ph - ((khz + 8) / 12) * ph;
+
+      // CADU Lock Shaded Window
+      ctx.fillStyle = "rgba(34, 197, 94, 0.065)";
+      ctx.fillRect(xOf(scanStartS), chartPad.t, xOf(scanEndS) - xOf(scanStartS), ph);
+
+      // Grid lines
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.11)";
+      ctx.lineWidth = 1;
+      ctx.font = "11px " + getComputedStyle(document.body).getPropertyValue("--mono");
+      for (let db = 0; db <= 20; db += 5) {
+        const y = yDb(db);
+        ctx.beginPath(); ctx.moveTo(chartPad.l, y); ctx.lineTo(chartPad.l + pw, y); ctx.stroke();
+        ctx.fillStyle = "#94a3b8";
+        ctx.fillText(db + "dB", 6, y + 4);
+      }
+      // Right axis Elevation ticks
+      for (const elv of [0, 30, 60, 90]) {
+        const y = yEl(elv);
+        ctx.fillStyle = "rgba(245, 158, 11, 0.78)";
+        ctx.fillText(elv + "°", chartPad.l + pw + 6, y + 4);
+      }
+      // X-axis UTC ticks every 2 minutes
+      for (let m = 0; m <= 14; m += 2) {
+        const x = xOf(m * 60);
+        ctx.beginPath(); ctx.moveTo(x, chartPad.t); ctx.lineTo(x, chartPad.t + ph); ctx.stroke();
+        const hh = 51 + m < 60 ? "12" : "13";
+        const mm = String((51 + m) % 60).padStart(2, "0");
+        ctx.fillStyle = "#64748b";
+        ctx.fillText(`${hh}:${mm}`, x - 16, h - 7);
+      }
+
+      // Elevation Curve
+      if (chartLayers.el) {
+        ctx.save();
+        ctx.setLineDash([5, 4]);
+        ctx.strokeStyle = "rgba(245, 158, 11, 0.85)";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        track.forEach((p, idx) => {
+          const x = xOf(p.t), y = yEl(p.el);
+          if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Doppler Curve (optional toggle)
+      if (chartLayers.dop) {
+        ctx.strokeStyle = "rgba(168, 85, 247, 0.9)";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        track.forEach((p, idx) => {
+          const x = xOf(p.t), y = yDop(p.dop / 1000);
+          if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+      }
+
+      // Baseband Es/N0 Curve
+      if (chartLayers.esn0) {
+        ctx.strokeStyle = "rgba(34, 197, 94, 0.82)";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        let started = false;
+        for (const p of track) {
+          if (p.esn0 !== null) {
+            const x = xOf(p.t), y = yDb(p.esn0);
+            if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
+          }
+        }
+        ctx.stroke();
+      }
+
+      // Baseband Peak PSD Curve with soft cyan fill
+      if (chartLayers.pk) {
+        const pts = [];
+        for (const p of track) {
+          if (p.pk !== null) pts.push([xOf(p.t), yDb(p.pk)]);
+        }
+        if (pts.length > 2) {
+          const grad = ctx.createLinearGradient(0, chartPad.t, 0, chartPad.t + ph);
+          grad.addColorStop(0, "rgba(56, 189, 248, 0.30)");
+          grad.addColorStop(1, "rgba(56, 189, 248, 0.01)");
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.moveTo(pts[0][0], chartPad.t + ph);
+          pts.forEach(([x, y]) => ctx.lineTo(x, y));
+          ctx.lineTo(pts[pts.length - 1][0], chartPad.t + ph);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.strokeStyle = "#38bdf8";
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          pts.forEach(([x, y], i) => { if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
+          ctx.stroke();
+        }
+      }
+
+      // Annotations for South Lobe, TCA Dip, North Lobe
+      ctx.font = "600 10px " + getComputedStyle(document.body).fontFamily;
+      const tcaX = xOf(T.events.find(e => e.id === "tca").t_unix - t0Unix);
+      ctx.save();
+      ctx.setLineDash([3, 3]);
+      ctx.strokeStyle = "rgba(244, 63, 94, 0.55)";
+      ctx.beginPath(); ctx.moveTo(tcaX, chartPad.t); ctx.lineTo(tcaX, chartPad.t + ph); ctx.stroke();
+      ctx.restore();
+      ctx.fillStyle = "#fda4af";
+      ctx.fillText("TCA 84.6° (V-Dipole Zenith Dip)", tcaX + 6, chartPad.t + 14);
+
+      // Event Markers on Timeline
+      for (const ev of T.events) {
+        if (ev.kind === "photo" || ev.kind === "video") {
+          const ex = xOf(ev.t_unix - t0Unix);
+          ctx.fillStyle = ev.kind === "video" ? "#f43f5e" : "#22c55e";
+          ctx.beginPath(); ctx.arc(ex, chartPad.t + ph - 8, 4.5, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = "#fff"; ctx.lineWidth = 1; ctx.stroke();
+        }
+      }
+
+      // Active Playhead Vertical Line & Dot
+      const cx = xOf(pt.t);
+      ctx.strokeStyle = "#f43f5e";
+      ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.moveTo(cx, chartPad.t); ctx.lineTo(cx, chartPad.t + ph); ctx.stroke();
+
+      if (pt.pk !== null && chartLayers.pk) {
+        const cy = yDb(pt.pk);
+        ctx.fillStyle = "#22c55e";
+        ctx.beginPath(); ctx.arc(cx, cy, 5, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.6; ctx.stroke();
+      }
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.25)";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(chartPad.l, chartPad.t, pw, ph);
+    }
+
+    // -----------------------------------------------------------------------
+    // 3. Render Live Real-Baseband FFT Spectrum + Waterfall Cursor
+    // -----------------------------------------------------------------------
+    const spFrames = T.baseband.spectrum_frames;
+    function renderSpectrum(pt) {
+      const { ctx, w, h } = prepCanvas(specCanvas);
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = "#080d18";
+      ctx.fillRect(0, 0, w, h);
+
+      const padL = 32, padR = 8, padT = 10, padB = 10;
+      const pw = w - padL - padR, ph = h - padT - padB;
+      const yOf = (db) => padT + ph - ((Math.max(-3, Math.min(23, db)) + 3) / 26) * ph;
+
+      // Grid
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.12)";
+      ctx.font = "10px " + getComputedStyle(document.body).getPropertyValue("--mono");
+      for (const db of [0, 10, 20]) {
+        const y = yOf(db);
+        ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(padL + pw, y); ctx.stroke();
+        ctx.fillStyle = "#64748b";
+        ctx.fillText(db, 6, y + 3);
+      }
+
+      const tBb0 = spFrames[0].t_unix, tBb1 = spFrames[spFrames.length - 1].t_unix;
+      if (pt.tu >= tBb0 && pt.tu <= tBb1) {
+        // Interpolate smoothly between nearest two real FFT frames
+        const fracIdx = (pt.tu - tBb0) / (tBb1 - tBb0) * (spFrames.length - 1);
+        const i0 = Math.max(0, Math.min(spFrames.length - 1, Math.floor(fracIdx)));
+        const i1 = Math.min(spFrames.length - 1, i0 + 1);
+        const f = fracIdx - i0;
+        const b0 = spFrames[i0].bins, b1 = spFrames[i1].bins;
+        const bins = b0.map((v, k) => v + (b1[k] - v) * f);
+
+        if (!peakHoldBins || peakHoldBins.length !== bins.length) {
+          peakHoldBins = bins.slice();
+        } else if (peakHoldOn) {
+          for (let k = 0; k < bins.length; k++) {
+            if (bins[k] > peakHoldBins[k]) peakHoldBins[k] = bins[k];
+          }
+        }
+
+        // Peak hold trace
+        if (peakHoldOn && peakHoldBins) {
+          ctx.strokeStyle = "rgba(245, 158, 11, 0.45)";
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          peakHoldBins.forEach((v, k) => {
+            const x = padL + (k / (bins.length - 1)) * pw;
+            const y = yOf(v);
+            if (k === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          });
+          ctx.stroke();
+        }
+
+        // Live spectrum area + line
+        const grad = ctx.createLinearGradient(0, padT, 0, padT + ph);
+        grad.addColorStop(0, "rgba(34, 197, 94, 0.55)");
+        grad.addColorStop(0.6, "rgba(56, 189, 248, 0.25)");
+        grad.addColorStop(1, "rgba(56, 189, 248, 0.02)");
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.moveTo(padL, padT + ph);
+        bins.forEach((v, k) => ctx.lineTo(padL + (k / (bins.length - 1)) * pw, yOf(v)));
+        ctx.lineTo(padL + pw, padT + ph);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        bins.forEach((v, k) => {
+          const x = padL + (k / (bins.length - 1)) * pw, y = yOf(v);
+          if (k === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+
+        // SGP4 Doppler + LO tracking cursor
+        const fEstKhz = (pt.dop + T.pass_stats.lo_offset_hz) / 1000;
+        const dx = padL + ((fEstKhz + 160) / 320) * pw;
+        ctx.strokeStyle = "rgba(245, 158, 11, 0.9)";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.moveTo(dx, padT); ctx.lineTo(dx, padT + ph); ctx.stroke();
+
+        // Update waterfall playhead cursor
+        const wfFrac = (pt.tu - T.baseband.start_unix) / (T.baseband.end_unix - T.baseband.start_unix);
+        wfCursor.style.display = "block";
+        wfCursor.style.top = (Math.max(0, Math.min(1, wfFrac)) * 100) + "%";
+      } else {
+        wfCursor.style.display = "none";
+        ctx.strokeStyle = "rgba(100, 116, 139, 0.35)";
+        ctx.beginPath(); ctx.moveTo(padL, yOf(0)); ctx.lineTo(padL + pw, yOf(0)); ctx.stroke();
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = "600 11px " + getComputedStyle(document.body).getPropertyValue("--mono");
+        const msg = pt.lock > 0 ? "CADU LOCKED · IQ REC STARTS 12:55:14 UTC" : "OUTSIDE 8.36 GB BASEBAND WINDOW (12:55–13:03)";
+        ctx.fillText(msg, padL + 16, padT + ph / 2);
+      }
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.22)";
+      ctx.strokeRect(padL, padT, pw, ph);
+    }
+
+    // -----------------------------------------------------------------------
+    // 4. Render Polar Az/El Skyplot Radar
+    // -----------------------------------------------------------------------
+    function renderPolar(pt) {
+      const { ctx, w, h } = prepCanvas(polarCanvas);
+      ctx.clearRect(0, 0, w, h);
+      const cx = w / 2, cy = h / 2;
+      const R = Math.min(w, h) * 0.41;
+
+      const azElToXY = (azDeg, elDeg) => {
+        const r = R * (1 - Math.max(0, elDeg) / 90);
+        const rad = (azDeg - 90) * Math.PI / 180;
+        return [cx + r * Math.cos(rad), cy + r * Math.sin(rad)];
+      };
+
+      // Background scope disc
+      const grad = ctx.createRadialGradient(cx, cy, 4, cx, cy, R);
+      grad.addColorStop(0, "rgba(16, 30, 52, 0.9)");
+      grad.addColorStop(1, "rgba(8, 13, 24, 0.95)");
+      ctx.fillStyle = grad;
+      ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.fill();
+
+      // Elevation rings
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.18)";
+      ctx.lineWidth = 1;
+      for (const elv of [0, 30, 60]) {
+        const r = R * (1 - elv / 90);
+        ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+      }
+      // Crosshairs
+      for (let a = 0; a < 360; a += 45) {
+        const rad = (a - 90) * Math.PI / 180;
+        ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + R * Math.cos(rad), cy + R * Math.sin(rad)); ctx.stroke();
+      }
+      // Cardinal labels
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "700 11px " + getComputedStyle(document.body).getPropertyValue("--mono");
+      ctx.textAlign = "center";
+      ctx.fillText("N 0°", cx, cy - R - 8);
+      ctx.fillText("S 180°", cx, cy + R + 16);
+      ctx.fillText("E", cx + R + 12, cy + 4);
+      ctx.fillText("W", cx - R - 12, cy + 4);
+      ctx.textAlign = "left";
+
+      // Subtle 120° V-Dipole antenna icon at zenith center
+      ctx.save();
+      ctx.strokeStyle = "rgba(245, 158, 11, 0.45)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy); ctx.lineTo(cx - 14, cy + 12);
+      ctx.moveTo(cx, cy); ctx.lineTo(cx + 14, cy + 12);
+      ctx.stroke();
+      ctx.restore();
+
+      // Full Pass Arc (dashed) + SNR-colored Baseband Arc
+      ctx.save();
+      ctx.setLineDash([4, 3]);
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.45)";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      let started = false;
+      for (const p of track) {
+        if (p.el >= 0) {
+          const [x, y] = azElToXY(p.az, p.el);
+          if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
+        }
+      }
+      ctx.stroke();
+      ctx.restore();
+
+      // Colored baseband SNR arc segments
+      for (let i = 1; i < N; i += 2) {
+        const p = track[i], prev = track[i - 1];
+        if (p.pk !== null && p.el >= 0) {
+          const [x0, y0] = azElToXY(prev.az, prev.el);
+          const [x1, y1] = azElToXY(p.az, p.el);
+          const hue = Math.max(0, Math.min(200, 210 - (p.pk - 5) * 13));
+          ctx.strokeStyle = `hsl(${hue}, 92%, 55%)`;
+          ctx.lineWidth = 4.2;
+          ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+        }
+      }
+
+      // Live Satellite Radar Blip & Vector
+      if (pt.el >= 0) {
+        const [sx, sy] = azElToXY(pt.az, pt.el);
+        ctx.strokeStyle = "rgba(56, 189, 248, 0.55)";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(sx, sy); ctx.stroke();
+
+        ctx.fillStyle = "#22c55e";
+        ctx.beginPath(); ctx.arc(sx, sy, 6, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.8; ctx.stroke();
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // 5. Render Live OQPSK Constellation & FEC Telemetry
+    // -----------------------------------------------------------------------
+    // Deterministic seeded Gaussian pool so constellation shimmers realistically without harsh jump
+    const gaussPool = [];
+    for (let i = 0; i < 600; i++) {
+      const u1 = Math.max(1e-6, Math.random()), u2 = Math.random();
+      const mag = Math.sqrt(-2 * Math.log(u1));
+      gaussPool.push([mag * Math.cos(2 * Math.PI * u2), mag * Math.sin(2 * Math.PI * u2)]);
+    }
+
+    function renderConstellation(pt, nowMs) {
+      const { ctx, w, h } = prepCanvas(constCanvas);
+      ctx.clearRect(0, 0, w, h);
+      const side = Math.min(w, h) - 8;
+      const ox = (w - side) / 2, oy = (h - side) / 2;
+      const cx = ox + side / 2, cy = oy + side / 2;
+
+      ctx.fillStyle = "#080d18";
+      ctx.fillRect(ox, oy, side, side);
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.16)";
+      ctx.strokeRect(ox, oy, side, side);
+      ctx.beginPath();
+      ctx.moveTo(ox, cy); ctx.lineTo(ox + side, cy);
+      ctx.moveTo(cx, oy); ctx.lineTo(cx, oy + side);
+      ctx.stroke();
+
+      // Convert real baseband SNR to demod SNR (aligned with SatDump beach video 16.13 dB peak!)
+      const estDemodSnr = pt.pk !== null ? Math.max(1, pt.pk - 4.1) : (pt.lock > 0.4 ? Math.min(10.5, 4.5 + pt.el * 0.25) : 0);
+      const locked = pt.lock > 0.35;
+
+      // Sigma derived from Eb/N0: sigma = 1 / sqrt(2 * SNR_linear)
+      const snrLin = Math.pow(10, Math.max(0.5, estDemodSnr) / 10);
+      const sigma = locked ? (1 / Math.sqrt(2 * snrLin)) * 1.15 : 0.95;
+      const scale = side * 0.26;
+      const centers = [[-1, -1], [1, -1], [-1, 1], [1, 1]];
+      const shift = Math.floor(nowMs / 80) % gaussPool.length;
+
+      ctx.fillStyle = locked ? "rgba(74, 222, 128, 0.78)" : "rgba(148, 163, 184, 0.42)";
+      for (let i = 0; i < 240; i++) {
+        const c = centers[i % 4];
+        const g = gaussPool[(i + shift) % gaussPool.length];
+        const px = cx + (c[0] + g[0] * sigma) * scale;
+        const py = cy + (c[1] + g[1] * sigma) * scale;
+        if (px > ox + 2 && px < ox + side - 2 && py > oy + 2 && py < oy + side - 2) {
+          ctx.fillRect(px - 1.2, py - 1.2, 2.4, 2.4);
+        }
+      }
+
+      // Update FEC Telemetry cells
+      document.getElementById("fecSnr").textContent = locked ? estDemodSnr.toFixed(2) + " dB" : "NO LOCK";
+      document.getElementById("fecSnr").className = "val " + (locked ? "ok" : "warn");
+      const freqDisp = pt.fm !== null ? `${pt.fm >= 0 ? "+" : ""}${Math.round(pt.fm)} Hz` : `${pt.dop >= 0 ? "+" : ""}${Math.round(pt.dop)} Hz (SGP4)`;
+      document.getElementById("fecFreq").textContent = freqDisp;
+      document.getElementById("fecVit").textContent = locked ? "SYNCED" : "SEARCHING";
+      document.getElementById("fecVit").className = "val " + (locked ? "ok" : "warn");
+      document.getElementById("fecBadge").textContent = locked ? "SYNCED · LOCK" : "ACQUISITION";
+      document.getElementById("fecBadge").style.color = locked ? "var(--green)" : "var(--amber)";
+      document.querySelectorAll("#rsLeds .rs-led").forEach(el => {
+        el.className = "rs-led" + (locked ? "" : " off");
+      });
+    }
+
+    // -----------------------------------------------------------------------
+    // Master Render Loop
+    // -----------------------------------------------------------------------
+    function renderAll(nowMs) {
+      const pt = sampleTrack(curTime);
+
+      // Clock & Phase
+      clkUtc.textContent = pt.utc + " UTC";
+      clkEet.textContent = pt.eet + " EET";
+      if (pt.pk !== null) {
+        clkPhase.textContent = "LIVE BASEBAND + CADU LOCK";
+        clkPhase.style.background = "rgba(34, 197, 94, 0.2)";
+        clkPhase.style.color = "#86efac";
+      } else if (pt.lock > 0.3) {
+        clkPhase.textContent = "MSU-MR CADU LOCKED";
+        clkPhase.style.background = "rgba(56, 189, 248, 0.2)";
+        clkPhase.style.color = "#7dd3fc";
+      } else {
+        clkPhase.textContent = pt.el > 0 ? "HORIZON ACQUISITION" : "BELOW HORIZON";
+        clkPhase.style.background = "rgba(148, 163, 184, 0.16)";
+        clkPhase.style.color = "#cbd5e1";
+      }
+
+      // Map HUD
+      document.getElementById("hudLatLon").textContent = `${pt.lat.toFixed(2)}°N, ${pt.lon.toFixed(2)}°E`;
+      document.getElementById("hudAlt").textContent = `${pt.alt.toFixed(1)} km`;
+      document.getElementById("hudRng").textContent = `${Math.round(pt.rng)} km`;
+      document.getElementById("hudAzEl").textContent = `${pt.az.toFixed(1)}° / ${pt.el.toFixed(1)}°`;
+      document.getElementById("hudDop").textContent = `${pt.dop >= 0 ? "+" : ""}${Math.round(pt.dop)} Hz`;
+      document.getElementById("hudPsd").textContent = pt.pk !== null ? `+${pt.pk.toFixed(1)} dB` : (pt.lock > 0 ? "LOCKED" : "--");
+
+      // Live Scanline Unroller Mask (South is bottom -> reveals bottom to top!)
+      const progPct = Math.round(pt.prog * 100);
+      document.getElementById("hudProg").textContent = progPct + "%";
+      document.getElementById("hudLine").textContent = Math.round(pt.prog * 4008);
+      if (liveUnrollMask) {
+        unrollMask.style.display = pt.prog >= 0.999 ? "none" : "block";
+        unrollMask.style.height = ((1 - pt.prog) * 100).toFixed(2) + "%";
+      } else {
+        unrollMask.style.display = "none";
+      }
+
+      renderMap(pt, nowMs);
+      renderTelemetryChart(pt);
+      renderSpectrum(pt);
+      renderPolar(pt);
+      renderConstellation(pt, nowMs);
+    }
+
+    function tick(nowMs) {
+      const dt = (nowMs - lastFrameMs) / 1000;
+      lastFrameMs = nowMs;
+      if (playing) {
+        curTime += dt * speed;
+        if (curTime > tMax) curTime = 0;
+        slider.value = curTime;
+      }
+      renderAll(nowMs);
+      requestAnimationFrame(tick);
+    }
+
+    // -----------------------------------------------------------------------
+    // Interactive Controls Wiring
+    // -----------------------------------------------------------------------
+    btnPlay.addEventListener("click", () => {
+      playing = !playing;
+      btnPlay.textContent = playing ? "⏸ Pause" : "▶ Play";
+      btnPlay.classList.toggle("paused", !playing);
+    });
+    slider.addEventListener("input", () => {
+      curTime = parseFloat(slider.value);
+      renderAll(performance.now());
+    });
+    document.querySelectorAll("#speedGroup .speed-btn").forEach(b => {
+      b.addEventListener("click", () => {
+        speed = parseFloat(b.dataset.speed);
+        document.querySelectorAll("#speedGroup .speed-btn").forEach(x => x.classList.remove("active"));
+        b.classList.add("active");
+      });
+    });
+
+    // Map toggles
+    document.getElementById("btnSwathMode").addEventListener("click", e => {
+      swathLiveReveal = !swathLiveReveal;
+      e.target.textContent = swathLiveReveal ? "Live Reveal Swath" : "Full Swath";
+      e.target.classList.toggle("active", swathLiveReveal);
+    });
+    document.getElementById("btnHorizon").addEventListener("click", e => {
+      showHorizon = !showHorizon;
+      e.target.classList.toggle("active", showHorizon);
+    });
+    document.getElementById("btnLabels").addEventListener("click", e => {
+      showLabels = !showLabels;
+      e.target.classList.toggle("active", showLabels);
+    });
+
+    // Unroller selector
+    document.querySelectorAll("#unrollSelector [data-img]").forEach(b => {
+      b.addEventListener("click", () => {
+        unrollImg.src = b.dataset.img;
+        document.querySelectorAll("#unrollSelector [data-img]").forEach(x => x.classList.remove("active"));
+        b.classList.add("active");
+      });
+    });
+    document.getElementById("btnLiveMask").addEventListener("click", e => {
+      liveUnrollMask = !liveUnrollMask;
+      e.target.classList.toggle("active", liveUnrollMask);
+    });
+    document.getElementById("unrollStage").addEventListener("click", () => {
+      openImageModal(unrollImg.src, "METEOR-M2-4 Decoded MSU-MR Swath", "2,800 km Earth-curvature corrected full pass from Sudan across the Mediterranean, Greece, Italy, and Central Europe.");
+    });
+
+    // Telemetry Chart Click/Drag Scrubbing & Hover Tooltip
+    let draggingChart = false;
+    const chartWrap = document.getElementById("chartWrap");
+    const tooltip = document.getElementById("chartTooltip");
+    function scrubFromChart(ev) {
+      const rect = chartCanvas.getBoundingClientRect();
+      const pw = rect.width - chartPad.l - chartPad.r;
+      const x = ev.clientX - rect.left - chartPad.l;
+      const frac = Math.max(0, Math.min(1, x / pw));
+      curTime = frac * tMax;
+      slider.value = curTime;
+    }
+    chartCanvas.addEventListener("mousedown", ev => { draggingChart = true; scrubFromChart(ev); });
+    window.addEventListener("mouseup", () => { draggingChart = false; });
+    chartCanvas.addEventListener("mousemove", ev => {
+      if (draggingChart) scrubFromChart(ev);
+      const rect = chartCanvas.getBoundingClientRect();
+      const pw = rect.width - chartPad.l - chartPad.r;
+      const x = ev.clientX - rect.left - chartPad.l;
+      if (x >= 0 && x <= pw) {
+        const pt = sampleTrack((x / pw) * tMax);
+        tooltip.style.display = "block";
+        tooltip.style.left = Math.min(rect.width - 215, Math.max(8, ev.clientX - rect.left + 12)) + "px";
+        tooltip.style.top = "10px";
+        tooltip.innerHTML =
+          `<b style="color:#38bdf8">${pt.utc} UTC</b> (${pt.eet} EET)<br>` +
+          `El: <b>${pt.el.toFixed(1)}°</b> · Az: <b>${pt.az.toFixed(1)}°</b> · Rng: <b>${Math.round(pt.rng)} km</b><br>` +
+          `PSD: <b style="color:#22c55e">${pt.pk !== null ? "+" + pt.pk.toFixed(1) + " dB" : "--"}</b> · Dop: <b>${Math.round(pt.dop)} Hz</b>`;
+      } else {
+        tooltip.style.display = "none";
+      }
+    });
+    chartCanvas.addEventListener("mouseleave", () => { tooltip.style.display = "none"; });
+
+    document.querySelectorAll("#chartToggles .mini-btn").forEach(b => {
+      b.addEventListener("click", () => {
+        const k = b.dataset.layer;
+        chartLayers[k] = !chartLayers[k];
+        b.classList.toggle("active", chartLayers[k]);
+      });
+    });
+
+    // Waterfall Click to Jump!
+    document.getElementById("wfBox").addEventListener("click", ev => {
+      const rect = ev.currentTarget.getBoundingClientRect();
+      const frac = Math.max(0, Math.min(1, (ev.clientY - rect.top) / rect.height));
+      const targetUnix = T.baseband.start_unix + frac * (T.baseband.end_unix - T.baseband.start_unix);
+      curTime = Math.max(0, Math.min(tMax, targetUnix - t0Unix));
+      slider.value = curTime;
+    });
+    document.getElementById("btnPeakHold").addEventListener("click", e => {
+      peakHoldOn = !peakHoldOn;
+      e.target.classList.toggle("active", peakHoldOn);
+    });
+    document.getElementById("btnResetHold").addEventListener("click", () => { peakHoldBins = null; });
+
+    // Split Image Comparator Drag Logic
+    const cmpBox = document.getElementById("compareBox");
+    const cmpLeftImg = document.getElementById("cmpLeftImg");
+    const cmpRightImg = document.getElementById("cmpRightImg");
+    const cmpHandle = document.getElementById("cmpHandle");
+    let draggingCmp = false;
+    function setSplit(clientX) {
+      const rect = cmpBox.getBoundingClientRect();
+      const pct = Math.max(4, Math.min(96, (clientX - rect.left) / rect.width * 100));
+      cmpLeftImg.style.clipPath = `inset(0 ${100 - pct}% 0 0)`;
+      cmpHandle.style.left = pct + "%";
+    }
+    cmpBox.addEventListener("mousedown", e => { draggingCmp = true; setSplit(e.clientX); });
+    window.addEventListener("mousemove", e => { if (draggingCmp) setSplit(e.clientX); });
+    window.addEventListener("mouseup", () => { draggingCmp = false; });
+    cmpBox.addEventListener("touchstart", e => { draggingCmp = true; setSplit(e.touches[0].clientX); }, { passive: true });
+    window.addEventListener("touchmove", e => { if (draggingCmp) setSplit(e.touches[0].clientX); }, { passive: true });
+    window.addEventListener("touchend", () => { draggingCmp = false; });
+
+    document.getElementById("cmpLeftSel").addEventListener("change", e => {
+      cmpLeftImg.src = e.target.value;
+      document.getElementById("cmpLeftTag").textContent = e.target.options[e.target.selectedIndex].text.replace("Left: ", "");
+    });
+    document.getElementById("cmpRightSel").addEventListener("change", e => {
+      cmpRightImg.src = e.target.value;
+      document.getElementById("cmpRightTag").textContent = e.target.options[e.target.selectedIndex].text.replace("Right: ", "");
+    });
+
+    // Lightbox Modal
+    const modal = document.getElementById("lightbox");
+    const modalTitle = document.getElementById("modalTitle");
+    const modalBody = document.getElementById("modalBody");
+    function openImageModal(src, title, desc) {
+      modalTitle.textContent = title;
+      modalBody.innerHTML = `<img src="${src}" alt="${title}" /><div class="modal-desc">${desc || ""}</div>`;
+      modal.classList.add("open");
+    }
+    function openEventModal(ev) {
+      modalTitle.textContent = `${ev.label} · ${ev.utc} UTC`;
+      if (ev.video) {
+        modalBody.innerHTML = `<video controls autoplay src="${ev.video}"></video><div class="modal-desc">${ev.desc}</div>`;
+      } else {
+        modalBody.innerHTML = `<img src="${ev.img}" alt="${ev.label}" /><div class="modal-desc">${ev.desc}</div>`;
+      }
+      modal.classList.add("open");
+    }
+    document.getElementById("modalClose").addEventListener("click", () => {
+      modal.classList.remove("open");
+      modalBody.innerHTML = "";
+    });
+    modal.addEventListener("click", e => {
+      if (e.target === modal) { modal.classList.remove("open"); modalBody.innerHTML = ""; }
+    });
+    document.querySelectorAll("[data-modal-img]").forEach(el => {
+      el.addEventListener("click", () => openImageModal(el.dataset.modalImg, el.dataset.modalTitle, el.dataset.modalDesc));
+    });
+
+    // Start animation loop
+    requestAnimationFrame(tick);
+  })();
+  </script>
+</body>
+</html>

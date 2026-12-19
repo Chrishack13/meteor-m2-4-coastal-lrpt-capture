@@ -1,0 +1,13 @@
+# Raw multi-GB SDR baseband recordings
+*.cf32
+*.cs16
+*.cs8
+*.raw
+*.wav
+*.ziq
+
+# Python / OS artifacts
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
